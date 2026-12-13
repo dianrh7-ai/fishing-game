@@ -1,0 +1,52 @@
+/* Mochi's Big Catch — page frame around the 1280x720 canvas. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(1200px 700px at 50% 18%, #4c1d95 0%, #1e1b4b 55%, #0b0620 100%);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  color: #e0e7ff;
+}
+
+#stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 10px 18px;
+  gap: 8px;
+}
+
+#game {
+  width: min(1280px, 98vw);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  border: 4px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  background: #082f49;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#controls {
+  margin: 2px 0 0;
+  font-size: 15px;
+  text-align: center;
+  color: #c7d2fe;
+}
+
+#controls strong { color: #fde047; }
+
+#tip {
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  color: #fda4af;
+  min-height: 20px;
+  text-align: center;
+}
