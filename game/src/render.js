@@ -3,7 +3,7 @@
 // catch log / market panel that is always on screen.
 
 import { SPECIES, GEAR, CATS, TARGET_SCORE, SESSION_SECONDS } from "./data.js";
-import { comboMultiplier, speciesFound } from "./world.js";
+import { comboMultiplier, speciesFound, currentWeather } from "./world.js";
 import { isMuted } from "./sound.js";
 
 export const W = 1280;
@@ -253,12 +253,25 @@ export function drawFish(ctx, x, y, s, sp, flip = 1, t = 0, silhouette = false) 
   ctx.beginPath();
   ctx.arc(52, 5, 6, -0.4, 1.5);
   ctx.stroke();
-  if (sp.pattern === "whiskers" || sp.pattern === "crown") {
+  if (sp.pattern === "whiskers" || sp.pattern === "crown" || sp.pattern === "captain") {
     ctx.strokeStyle = silhouette ? "#16283f" : "#fef3c7";
     ctx.lineWidth = 3;
     for (const dy of [-3, 4]) {
       ctx.beginPath(); ctx.moveTo(54, 4 + dy); ctx.lineTo(78, -2 + dy * 2.2); ctx.stroke();
     }
+  }
+  if (sp.pattern === "captain" && !silhouette) {
+    // captain's hat, scar and gold trim — the legend reads at a glance
+    ctx.fillStyle = "#1e3a8a";
+    ctx.beginPath(); ctx.ellipse(34, -30, 26, 9, -0.12, 0, Math.PI * 2); ctx.fill();
+    rr(ctx, 16, -52, 38, 24, 7); ctx.fill();
+    ctx.fillStyle = "#f8fafc"; rr(ctx, 16, -36, 38, 8, 4); ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath(); ctx.arc(35, -44, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(30, -16); ctx.lineTo(44, -2); ctx.stroke();
+    ctx.strokeStyle = "#fde047"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(-6, 4, 26, -0.7, 0.9); ctx.stroke();
   }
   if (sp.pattern === "crown" && !silhouette) {
     ctx.fillStyle = "#f59e0b";
@@ -278,11 +291,20 @@ function drawScene(ctx, state) {
   const t = state.time;
   const dayFrac = 1 - state.timeLeft / SESSION_SECONDS;
   // sunset sky, deepening as the session runs out
+  const weatherId = currentWeather(state).id;
   const sky = ctx.createLinearGradient(0, 0, 0, 450);
-  sky.addColorStop(0, dayFrac > 0.75 ? "#312e81" : "#7c3aed");
-  sky.addColorStop(0.45, "#db2777");
-  sky.addColorStop(0.78, "#f97316");
-  sky.addColorStop(1, "#fbbf24");
+  if (weatherId === "storm") {
+    sky.addColorStop(0, "#111827"); sky.addColorStop(0.45, "#374151");
+    sky.addColorStop(0.78, "#6d28d9"); sky.addColorStop(1, "#9a3412");
+  } else if (weatherId === "rain") {
+    sky.addColorStop(0, "#334155"); sky.addColorStop(0.45, "#7e5a8a");
+    sky.addColorStop(0.78, "#c2703d"); sky.addColorStop(1, "#d97706");
+  } else {
+    sky.addColorStop(0, dayFrac > 0.75 ? "#312e81" : "#7c3aed");
+    sky.addColorStop(0.45, "#db2777");
+    sky.addColorStop(0.78, "#f97316");
+    sky.addColorStop(1, "#fbbf24");
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, PANEL_X, 452);
   // sun sinking
@@ -296,7 +318,8 @@ function drawScene(ctx, state) {
   ctx.fillStyle = "#fef08a";
   ctx.beginPath(); ctx.arc(690, sunY, 52, 0, Math.PI * 2); ctx.fill();
   // clouds
-  ctx.fillStyle = "rgba(255,220,230,0.75)";
+  ctx.fillStyle = weatherId === "sunny" ? "rgba(255,220,230,0.75)"
+    : weatherId === "rain" ? "rgba(71,85,105,0.92)" : "rgba(31,41,55,0.96)";
   for (const [cx, cy, s] of [[150, 105, 1], [470, 72, 0.8], [790, 130, 1.15], [330, 168, 0.65]]) {
     const drift = ((t * 6 + cx) % 1050) - 60;
     for (const [dx, dy, r] of [[0, 0, 30], [34, 6, 23], [-34, 8, 21], [8, -13, 22]]) {
@@ -538,42 +561,161 @@ function drawHookedFish(ctx, state) {
   ctx.rotate(tilt);
   drawFish(ctx, 0, 0, sp.size * 1.28, sp, state.fish.dir > 0 ? 1 : -1, state.time);
   ctx.restore();
-  outlined(ctx, `${sp.name}  ${state.fish.kg.toFixed(1)} kg`, pos.x, pos.y - 92, 30, "#fff");
+  outlined(ctx, state.fish.isBoss ? `👑 ${sp.name}  ${state.fish.kg.toFixed(1)} kg`
+      : `${sp.name}  ${state.fish.kg.toFixed(1)} kg`,
+    pos.x, pos.y - (state.fish.isBoss ? 128 : 92), state.fish.isBoss ? 36 : 30,
+    state.fish.isBoss ? "#fbbf24" : "#fff");
   // run-direction arrow: follow it with A / D
   const arrow = state.fish.dir < 0 ? "◀◀ FOLLOW A" : "FOLLOW D ▶▶";
   const ax = pos.x + state.fish.dir * 128;
   ctx.fillStyle = "rgba(8,47,73,0.82)";
   rr(ctx, ax - 76, pos.y - 26, 152, 40, 12); ctx.fill();
   text(ctx, arrow, ax, pos.y - 5, 21, "#7dd3fc", "center", 900);
-  if (state.fish.surging > 0) outlined(ctx, "⚠ IT'S RUNNING!", 464, 150, 40, "#f87171");
+  if (state.fish.surging > 0 && !state.banner) outlined(ctx, "⚠ IT'S RUNNING!", 626, 248, 40, "#f87171");
+}
+
+// ---------------------------------------------------------------- v2: weather / quests / boss
+function drawWeatherFx(ctx, state) {
+  const w = currentWeather(state);
+  if (w.id === "sunny") return;
+  const t = state.time;
+  const storm = w.id === "storm";
+  // rain streaks over the scene (deterministic from time, no state)
+  ctx.strokeStyle = storm ? "rgba(191,219,254,0.75)" : "rgba(186,230,253,0.6)";
+  ctx.lineWidth = storm ? 2.6 : 2;
+  ctx.lineCap = "round";
+  const drops = storm ? 130 : 85;
+  const slant = storm ? 14 : 7;
+  ctx.beginPath();
+  for (let i = 0; i < drops; i++) {
+    const x = ((i * 173) % 980) - 30 + Math.sin(i * 9.1) * 8;
+    const y = ((i * 211 + t * (storm ? 780 : 560)) % 760) - 20;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - slant, y + (storm ? 30 : 22));
+  }
+  ctx.stroke();
+  // rain rings on the water
+  ctx.strokeStyle = "rgba(224,242,254,0.55)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 22; i++) {
+    const x = 430 + ((i * 149) % 480);
+    const r = 4 + ((t * 30 + i * 13) % 16);
+    ctx.globalAlpha = Math.max(0, 0.8 - r / 22);
+    ctx.beginPath(); ctx.ellipse(x, 462 + (i % 5) * 22, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (storm) {
+    // periodic lightning flash + bolt
+    const cycle = t % 4.7;
+    if (cycle < 0.14) {
+      ctx.fillStyle = "rgba(254,249,195,0.34)";
+      ctx.fillRect(0, 0, PANEL_X, 452);
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      let bx = 760 + Math.sin(Math.floor(t / 4.7) * 7.3) * 90, by = 58;
+      ctx.moveTo(bx, by);
+      for (const [dx, dy] of [[-26, 62], [18, 8], [-34, 78], [22, 10], [-20, 66]]) {
+        bx += dx; by += dy; ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+    }
+    // wind-blown waves
+    ctx.strokeStyle = "rgba(224,242,254,0.9)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = 420; x <= PANEL_X; x += 14) {
+      const y = 450 + Math.sin(x * 0.06 + t * 5) * 6;
+      if (x === 420) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawQuestBoard(ctx, state) {
+  if (["title", "end", "caught"].includes(state.phase)) return;
+  const x = 14, y = 86, w = 308, h = 186;
+  ctx.fillStyle = "rgba(30,16,64,0.9)";
+  rr(ctx, x, y, w, h, 16); ctx.fill();
+  ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 3;
+  rr(ctx, x, y, w, h, 16); ctx.stroke();
+  text(ctx, "📜 QUEST BOARD", x + 16, y + 24, 23, "#4ade80", "left", 900);
+  text(ctx, `${state.questsCompleted.length} done`, x + w - 14, y + 24, 17, "#bbf7d0", "right", 900);
+  state.quests.forEach((q, i) => {
+    const qy = y + 48 + i * 46;
+    const frac = q.target ? Math.min(1, q.progress / q.target) : 1;
+    text(ctx, q.label, x + 16, qy + 8, q.label.length > 26 ? 14 : 16.5, "#fff", "left", 900);
+    const reward = [q.rewardCoins ? `🪙${q.rewardCoins}` : "", q.rewardTime ? `⏰+${q.rewardTime}s` : ""]
+      .filter(Boolean).join(" ");
+    if (reward) text(ctx, reward, x + w - 14, qy + 8, 15, "#fcd34d", "right", 900);
+    ctx.fillStyle = "rgba(255,255,255,0.2)";
+    rr(ctx, x + 16, qy + 20, w - 110, 13, 7); ctx.fill();
+    ctx.fillStyle = frac >= 1 ? "#4ade80" : "#38bdf8";
+    if (frac > 0) { rr(ctx, x + 16, qy + 20, Math.max(14, (w - 110) * frac), 13, 7); ctx.fill(); }
+    text(ctx, `${q.progress}/${q.target}`, x + w - 14, qy + 27, 16, "#e0f2fe", "right", 900);
+  });
+}
+
+function drawBossBar(ctx, state) {
+  if (state.phase !== "reeling" || !state.fish || !state.fish.isBoss) return;
+  const x = 164, y = 492, w = 600;
+  ctx.fillStyle = "rgba(69,26,3,0.92)";
+  rr(ctx, x - 16, y - 34, w + 32, 76, 16); ctx.fill();
+  ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 3;
+  rr(ctx, x - 16, y - 34, w + 32, 76, 16); ctx.stroke();
+  outlined(ctx, "👑 OLD CAPTAIN CARP — LEGENDARY", x + w / 2, y - 16, 24, "#fbbf24");
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  rr(ctx, x, y + 2, w, 26, 10); ctx.fill();
+  const frac = Math.max(0, state.fish.stamina / state.fish.maxStamina);
+  const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+  grad.addColorStop(0, "#ef4444"); grad.addColorStop(0.55, "#f59e0b"); grad.addColorStop(1, "#fde047");
+  ctx.fillStyle = grad;
+  if (frac > 0) { rr(ctx, x, y + 2, Math.max(20, w * frac), 26, 10); ctx.fill(); }
+  text(ctx, `STAMINA ${Math.ceil(state.fish.stamina)} / ${state.fish.maxStamina} — reel steady to drain him!`,
+    x + w / 2, y + 16, 17, "#fff", "center", 900);
 }
 
 // ---------------------------------------------------------------- HUD
 function drawHud(ctx, state) {
-  ctx.fillStyle = "rgba(30,16,64,0.82)";
+  ctx.fillStyle = "rgba(30,16,64,0.86)";
   rr(ctx, 14, 12, 900, 62, 16); ctx.fill();
   const mins = Math.floor(state.timeLeft / 60);
   const secs = Math.floor(state.timeLeft % 60);
   const urgent = state.timeLeft <= 30 && state.phase !== "title" && state.phase !== "end";
-  text(ctx, `⏰ ${mins}:${String(secs).padStart(2, "0")}`, 34, 44, 34,
+  text(ctx, `⏰ ${mins}:${String(secs).padStart(2, "0")}`, 30, 44, 33,
     urgent ? "#f87171" : "#fff", "left", 900);
-  text(ctx, `⭐ ${state.score} / ${TARGET_SCORE}`, 196, 44, 30, "#fde047", "left", 900);
-  text(ctx, `🪙 ${state.coins}`, 470, 44, 30, "#fcd34d", "left", 900);
-  text(ctx, `✨ bait x${state.goldenBait}${state.baitArmed ? " ARMED" : ""}`, 580, 44, 24,
+  text(ctx, `⭐ ${state.score}/${TARGET_SCORE}`, 172, 44, 28, "#fde047", "left", 900);
+  text(ctx, `🪙 ${state.coins}`, 362, 44, 28, "#fcd34d", "left", 900);
+  text(ctx, `✨x${state.goldenBait}${state.baitArmed ? "!" : ""}`, 468, 44, 22,
     state.baitArmed ? "#fde047" : "#e2e8f0", "left", 900);
+  // weather chip: icon + phase, always readable
+  const w = currentWeather(state);
+  ctx.fillStyle = w.id === "sunny" ? "rgba(217,119,6,0.92)"
+    : w.id === "rain" ? "rgba(2,105,161,0.95)" : "rgba(76,29,149,0.97)";
+  rr(ctx, 528, 21, 184, 44, 12); ctx.fill();
+  ctx.strokeStyle = w.color; ctx.lineWidth = 2.5;
+  rr(ctx, 528, 21, 184, 44, 12); ctx.stroke();
+  text(ctx, `${w.icon} ${w.label}`, 620, 44, w.label.length > 6 ? 19 : 23, "#fff", "center", 900);
+  // combo chip: big and always on, so the streak system reads instantly
   const mult = comboMultiplier(state);
-  if (state.streak >= 2) {
-    ctx.fillStyle = "#ea580c";
-    rr(ctx, 752, 22, 150, 42, 12); ctx.fill();
-    text(ctx, `🔥 x${mult} STREAK ${state.streak}`, 827, 44, 17, "#fff", "center", 900);
-  } else {
-    text(ctx, isMuted() ? "🔇 M" : "🔊 M", 856, 44, 22, "#cbd5e1", "center", 800);
-  }
+  ctx.fillStyle = state.streak >= 3 ? "#ea580c" : "rgba(255,255,255,0.14)";
+  rr(ctx, 724, 21, 178, 44, 12); ctx.fill();
+  if (state.streak >= 3) { ctx.strokeStyle = "#fdba74"; ctx.lineWidth = 2.5; rr(ctx, 724, 21, 178, 44, 12); ctx.stroke(); }
+  text(ctx, state.streak >= 2 ? `🔥 COMBO x${mult} · ${state.streak}` : `🔥 streak ${state.streak}/3`,
+    813, 44, 20, state.streak >= 2 ? "#fff" : "#cbd5e1", "center", 900);
   // score progress bar
   ctx.fillStyle = "rgba(255,255,255,0.22)";
-  rr(ctx, 196, 64, 250, 7, 4); ctx.fill();
+  rr(ctx, 172, 64, 180, 7, 4); ctx.fill();
   ctx.fillStyle = "#fde047";
-  rr(ctx, 196, 64, 250 * Math.min(1, state.score / TARGET_SCORE), 7, 4); ctx.fill();
+  rr(ctx, 172, 64, 180 * Math.min(1, state.score / TARGET_SCORE), 7, 4); ctx.fill();
+  // weather effect pill under the HUD (hidden on title/end overlays)
+  if (!["title", "end"].includes(state.phase)) {
+    ctx.fillStyle = "rgba(8,47,73,0.88)";
+    rr(ctx, 338, 84, 576, 38, 19); ctx.fill();
+    ctx.strokeStyle = w.color; ctx.lineWidth = 2;
+    rr(ctx, 338, 84, 576, 38, 19); ctx.stroke();
+    text(ctx, `${w.icon} ${w.label}: ${w.effect}`, 626, 104, 18.5, "#fff", "center", 900);
+  }
 }
 
 function drawPanel(ctx, state) {
@@ -714,15 +856,15 @@ function drawBannerAndToast(ctx, state) {
   if (state.banner) {
     const a = Math.min(1, state.banner.t / 0.5);
     ctx.globalAlpha = a;
-    ctx.fillStyle = "rgba(30,16,64,0.88)";
-    rr(ctx, 164, 92, 600, 84, 18); ctx.fill();
-    ctx.strokeStyle = state.banner.color; ctx.lineWidth = 3;
-    rr(ctx, 164, 92, 600, 84, 18); ctx.stroke();
-    outlined(ctx, state.banner.text, 464, 124, 38, state.banner.color);
-    text(ctx, state.banner.sub, 464, 156, 19, "#fff", "center", 800);
+    ctx.fillStyle = "rgba(30,16,64,0.92)";
+    rr(ctx, 338, 130, 576, 88, 18); ctx.fill();
+    ctx.strokeStyle = state.banner.color; ctx.lineWidth = 3.5;
+    rr(ctx, 338, 130, 576, 88, 18); ctx.stroke();
+    outlined(ctx, state.banner.text, 626, 163, 37, state.banner.color);
+    text(ctx, state.banner.sub, 626, 196, 18.5, "#fff", "center", 800);
     ctx.globalAlpha = 1;
   }
-  if (state.toast && state.phase !== "caught") {
+  if (state.toast && state.phase !== "caught" && !(state.fish && state.fish.isBoss)) {
     ctx.fillStyle = "rgba(8,47,73,0.88)";
     rr(ctx, 214, 540, 500, 44, 14); ctx.fill();
     text(ctx, state.toast.text, 464, 563, 20, "#fff", "center", 900);
@@ -749,20 +891,24 @@ function drawBannerAndToast(ctx, state) {
 function drawTitle(ctx, state) {
   ctx.fillStyle = "rgba(30,16,64,0.45)";
   ctx.fillRect(0, 0, PANEL_X, H);
-  outlined(ctx, "MOCHI'S", 464, 128, 84, "#fde047");
-  outlined(ctx, "BIG CATCH", 464, 208, 104, "#fff");
-  text(ctx, "🎣 One sunset. Ten species. One golden legend. 🎣", 464, 272, 25, "#ffe4e6", "center", 900);
+  outlined(ctx, "MOCHI'S", 464, 112, 78, "#fde047");
+  outlined(ctx, "BIG CATCH", 464, 186, 96, "#fff");
+  ctx.fillStyle = "#4c1d95";
+  rr(ctx, 254, 228, 420, 44, 22); ctx.fill();
+  ctx.strokeStyle = "#c4b5fd"; ctx.lineWidth = 3;
+  rr(ctx, 254, 228, 420, 44, 22); ctx.stroke();
+  text(ctx, "⛈️ STORM & LEGENDS 👑", 464, 251, 27, "#ede9fe", "center", 900);
   ctx.fillStyle = "rgba(8,47,73,0.9)";
   rr(ctx, 184, 300, 560, 196, 20); ctx.fill();
   ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
   rr(ctx, 184, 300, 560, 196, 20); ctx.stroke();
   const lines = [
     "🎯 Score 1600 pts before the sun sets (3:00)",
-    "Hold SPACE to cast — farther = rarer fish",
-    "Strike on the ❗, then reel in bursts",
-    "Keep tension out of the RED or SNAP!",
-    "Follow runs with A / D • Golden bait = G",
-    "Sell fish, buy gear (1 2 3), fill the log!",
+    "🌧️ Rain = fast bites • ⛈️ Storm = x1.5 points!",
+    "📜 Finish quests for coins & bonus time",
+    "👑 Old Captain Carp arrives — drain his stamina!",
+    "Strike on the ❗, reel in bursts, dodge the RED",
+    "Follow runs A / D • Golden bait G • Gear 1 2 3",
   ];
   lines.forEach((line, i) => text(ctx, line, 464, 332 + i * 28, 20.5, "#e0f2fe", "center", 800));
   const pulse = 1 + Math.sin(state.time * 4) * 0.03;
@@ -775,8 +921,8 @@ function drawTitle(ctx, state) {
   rr(ctx, -170, -34, 340, 68, 34); ctx.stroke();
   text(ctx, "▶  START FISHING", 0, 2, 32, "#fff", "center", 900);
   ctx.restore();
-  drawFish(ctx, 716, 612, 1.0, SPECIES[9], -1, state.time);
-  outlined(ctx, "the Golden Whiskerfish awaits...", 716, 668, 20, "#fde047");
+  drawFish(ctx, 712, 604, 1.05, SPECIES[9], -1, state.time);
+  outlined(ctx, "Golden Whiskerfish + Old Captain Carp await...", 640, 668, 20, "#fde047");
 }
 
 function drawCaught(ctx, state) {
@@ -790,8 +936,8 @@ function drawCaught(ctx, state) {
   ctx.strokeStyle = c.species.id === "golden" ? "#f59e0b" : "#0ea5e9";
   ctx.lineWidth = 6;
   rr(ctx, cx - 300, cy - 215, 600, 430, 26); ctx.stroke();
-  outlined(ctx, c.isNew ? "🎉 NEW SPECIES!" : "🎣 CAUGHT!", cx, cy - 168, 44,
-    c.isNew ? "#d97706" : "#0369a1");
+  outlined(ctx, c.isBoss ? "👑 LEGENDARY CAUGHT!" : c.isNew ? "🎉 NEW SPECIES!" : "🎣 CAUGHT!",
+    cx, cy - 168, 44, c.isBoss || c.isNew ? "#d97706" : "#0369a1");
   // sunburst behind the fish
   ctx.save();
   ctx.translate(cx, cy - 52);
@@ -803,10 +949,10 @@ function drawCaught(ctx, state) {
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  drawFish(ctx, cx, cy - 52, c.species.size * 1.9, c.species, 1, state.time);
+  drawFish(ctx, cx, cy - 52, Math.min(c.species.size * 1.9, 2.15), c.species, 1, state.time);
   drawCat(ctx, cx - 228, cy + 58, 0.95, CATS[0], "cheer", state.time);
   outlined(ctx, c.species.name, cx + 30, cy + 62, 46, "#1e293b");
-  text(ctx, `${c.kg.toFixed(2)} kg   •   +${c.points} pts${c.mult > 1 ? `  (combo x${c.mult})` : ""}`,
+  text(ctx, `${c.kg.toFixed(2)} kg   •   +${c.points} pts${c.mult > 1 ? `  (combo x${c.mult})` : ""}${c.weatherMul > 1 ? "  (storm x1.5)" : ""}`,
     cx + 30, cy + 108, 27, "#b45309", "center", 900);
   text(ctx, `sold at market for 🪙 ${c.coins}   •   streak 🔥 ${state.streak}`,
     cx + 30, cy + 144, 22, "#475569", "center", 800);
@@ -833,7 +979,7 @@ function drawEnd(ctx, state) {
   drawCat(ctx, cx - 238, 258, 1.05, CATS[0], "cheer", state.time);
   drawCat(ctx, cx + 238, 268, 0.8, CATS[1], "cheer", state.time + 1);
   if (state.heaviest) {
-    drawFish(ctx, cx, 252, state.heaviest.species.size * 1.55, state.heaviest.species, 1, state.time);
+    drawFish(ctx, cx, 256, Math.min(state.heaviest.species.size * 1.55, 1.75), state.heaviest.species, 1, state.time);
     text(ctx, `heaviest: ${state.heaviest.species.name} ${state.heaviest.kg.toFixed(2)} kg`,
       cx, 322, 20, "#fcd34d", "center", 900);
   }
@@ -842,11 +988,12 @@ function drawEnd(ctx, state) {
     ["⭐ Final score", `${state.score} / ${TARGET_SCORE}`],
     ["🐟 Fish caught", `${state.catches.length}`],
     ["📖 Species logged", `${speciesFound(state)} / ${SPECIES.length}`],
+    ["📜 Quests completed", `${state.questsCompleted.length}`],
     ["🔥 Best streak", `${state.bestStreak}`],
     ["🪙 Market earnings", `${dayValue} coins`],
   ];
   rows.forEach(([label, value], i) => {
-    const y = 364 + i * 40;
+    const y = 356 + i * 37;
     ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.1)";
     rr(ctx, cx - 250, y - 17, 500, 34, 9); ctx.fill();
     text(ctx, label, cx - 228, y + 1, 21, "#e0e7ff", "left", 800);
@@ -865,6 +1012,7 @@ function drawEnd(ctx, state) {
 export function draw(ctx, state) {
   ctx.clearRect(0, 0, W, H);
   drawScene(ctx, state);
+  drawWeatherFx(ctx, state);
   drawHookedFish(ctx, state);
   if (state.phase === "reeling" && state.fish) {
     const tip = rodTip(state, 300 + state.dockX * 55);
@@ -877,7 +1025,9 @@ export function draw(ctx, state) {
     ctx.stroke();
   }
   drawHud(ctx, state);
+  drawQuestBoard(ctx, state);
   drawPanel(ctx, state);
+  drawBossBar(ctx, state);
   drawCastMeter(ctx, state);
   drawTensionMeter(ctx, state);
   drawBannerAndToast(ctx, state);

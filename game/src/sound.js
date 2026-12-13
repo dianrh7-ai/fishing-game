@@ -74,6 +74,10 @@ export const sfx = {
   coin() { tone(1568, 0.09, "square", 0.05); tone(2093, 0.14, "square", 0.05, null, 0.07); },
   buy() { tone(784, 0.1, "triangle", 0.1); tone(1175, 0.16, "triangle", 0.1, null, 0.08); },
   denied() { tone(196, 0.18, "square", 0.06, 147); },
+  thunder() { noiseBurst(0.7, 0.16); tone(70, 0.8, "sawtooth", 0.07, 42); },
+  rain() { noiseBurst(0.5, 0.05); tone(660, 0.2, "triangle", 0.05, 880); },
+  quest() { [784, 988, 1175, 1568].forEach((n, i) => tone(n, 0.24, "triangle", 0.11, null, i * 0.09)); },
+  boss() { [196, 196, 262, 392].forEach((n, i) => tone(n, 0.34, "sawtooth", 0.08, null, i * 0.17)); noiseBurst(0.5, 0.1, 0.1); },
   golden() { [1047, 1319, 1568, 2093].forEach((n, i) => tone(n, 0.3, "sine", 0.1, null, i * 0.1)); },
   end(win) {
     const notes = win ? [523, 659, 784, 1047, 784, 1047] : [392, 349, 330, 262];

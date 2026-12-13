@@ -1,4 +1,4 @@
-# Mochi's Big Catch
+# Mochi's Big Catch — Storm & Legends
 
 [![make.fun · best-fishing-game-20261213-1200](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
 [![rank](https://make.fun/badge/best-fishing-game-20261213-1200/dianrh7-ai/fishing-game/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-fishing-game-20261213-1200)
@@ -16,8 +16,24 @@ the red snap zone. Ten original species — from the Moon Minnow to the
 crowned Golden Whiskerfish — fill the catch log, every landed fish sells
 at market for coins, and coins buy real gear (Swift Reel, Silk Line,
 Lucky Lure) that changes the next cast. Golden bait, catch streaks with
-combo multipliers, surge runs you follow with A/D, and a target of
+a big combo chip, surge runs you follow with A/D, and a target of
 1600 points before the sun sets.
+
+**Storm & Legends (v2)** adds three visible systems:
+
+- **Weather phases** — Sunny → Rain Shower → Storm cycle through the
+  session with a big banner, a HUD weather chip and rain/lightning on
+  screen. Rain makes bites 45% faster and rare fish bite more; a storm
+  pays **x1.5 points** but tension climbs 35% faster.
+- **Quest board** — three active quests with progress bars and coin /
+  bonus-time rewards ("Catch 3 fish in Deep Channel", "Land a rare+
+  fish", "Reach a 3-catch streak", and more). Finishing one fires a
+  QUEST COMPLETE banner and deals the next quest.
+- **Legendary boss** — near the one-minute mark **Old Captain Carp**
+  (14–18 kg, captain's hat and all) starts circling and your next bite
+  is his. He surges hard and often, changes direction fast, and has a
+  **stamina bar** you drain with steady reeling. Landing him is worth
+  1500 base points; losing him sends him away for 40 seconds.
 
 ## How to play
 
@@ -29,6 +45,7 @@ combo multipliers, surge runs you follow with A/D, and a target of
 - **G** — arm golden bait (3 per session) for rare fish
 - **1 / 2 / 3** (or click the shop) — buy gear with market coins
 - **P** pause, **M** mute
+- Watch the weather chip and quest board — storm catches pay x1.5!
 
 ## Run it
 
@@ -50,7 +67,7 @@ Hand-in: `MAKEFUN_OUTPUT_DIR=out node main.ts` copies `game/` and
 - `game/src/render.js` — all canvas drawing (cats, fish, meters, log)
 - `game/src/sound.js` — WebAudio synth effects, no audio files
 - `game/src/main.js` — input, frame loop, shop clicks
-- `game/src/shots.js` — staged screenshot scenes (`?shot=title|reel|catch|end`)
+- `game/src/shots.js` — staged screenshot scenes (`?shot=title|play|feature|end`)
 - `screenshots/` — 4 real renders, 1280x720
 
 All art is drawn in code, all sound is synthesized, and the game runs

@@ -139,4 +139,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handle for the headless playtest harness (not used by the game itself).
-window.__mochi = { state, pressAction, releaseCast, armGoldenBait, buyGear, keys };
+window.__mochi = { state, pressAction, releaseCast, armGoldenBait, buyGear, keys, update };

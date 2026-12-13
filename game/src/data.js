@@ -80,4 +80,46 @@ export const TIPS = [
   "Golden bait (G) calls rare fish.",
   "Spend market coins on gear: keys 1 2 3.",
   "Three catches in a row = combo points!",
+  "Rain = faster bites. Storm = +50% points, wilder tension!",
+  "Finish quests on the board for coins and bonus time!",
+  "Old Captain Carp circles near the one-minute mark...",
 ];
+
+// v2: weather phases cycle through the session. biteMul scales the wait
+// for a bite, rareMul boosts rare species, tensionMul scales tension
+// gain while reeling, pointsMul scales landed points.
+export const WEATHERS = [
+  { id: "sunny", icon: "☀️", label: "SUNNY", duration: 28,
+    effect: "Calm water — normal bites & points",
+    biteMul: 1, rareMul: 1, tensionMul: 1, pointsMul: 1, color: "#fde047" },
+  { id: "rain", icon: "🌧️", label: "RAIN SHOWER", duration: 32,
+    effect: "Bites 45% faster • rare fish bite more!",
+    biteMul: 0.55, rareMul: 1.9, tensionMul: 1.08, pointsMul: 1, color: "#7dd3fc" },
+  { id: "storm", icon: "⛈️", label: "STORM", duration: 35,
+    effect: "Points x1.5 — but tension climbs 35% faster!",
+    biteMul: 0.75, rareMul: 1.5, tensionMul: 1.35, pointsMul: 1.5, color: "#c4b5fd" },
+];
+
+// v2: quest board. Three quests are active at once; finishing one pays
+// coins and/or bonus seconds and deals the next quest from this pool.
+export const QUEST_POOL = [
+  { id: "deep", label: "Catch 3 fish in Deep Channel", target: 3, rewardCoins: 45, rewardTime: 0 },
+  { id: "rare", label: "Land a rare+ fish", target: 1, rewardCoins: 40, rewardTime: 8 },
+  { id: "streak", label: "Reach a 3-catch streak", target: 3, rewardCoins: 0, rewardTime: 12 },
+  { id: "grotto", label: "Catch 2 fish in Golden Grotto", target: 2, rewardCoins: 60, rewardTime: 0 },
+  { id: "storm", label: "Catch a fish in the Storm", target: 1, rewardCoins: 50, rewardTime: 8 },
+  { id: "total", label: "Land 5 fish this session", target: 5, rewardCoins: 55, rewardTime: 10 },
+  { id: "heavy", label: "Land a fish over 5 kg", target: 1, rewardCoins: 45, rewardTime: 0 },
+  { id: "coins", label: "Earn 120 market coins", target: 120, rewardCoins: 0, rewardTime: 15 },
+  { id: "boss", label: "Land Old Captain Carp", target: 1, rewardCoins: 120, rewardTime: 15 },
+  { id: "deep2", label: "Catch 4 more in Deep Channel", target: 4, rewardCoins: 70, rewardTime: 10 },
+];
+
+// v2: the legendary boss. Not part of the 10-species album; he arrives
+// as a timed event, fights far harder, and has a stamina bar to drain.
+export const LEGENDARY = {
+  id: "captain", name: "Old Captain Carp", zone: "deep", weight: 1,
+  kg: [14, 18], points: 1500, coins: 250, fight: 2.45, surge: 1.15, size: 2.15,
+  body: "#b45309", belly: "#fef3c7", fin: "#78350f", stripe: "#f59e0b", pattern: "captain",
+};
+export const BOSS_AT_SECONDS = 52;
